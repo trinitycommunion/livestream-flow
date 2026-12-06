@@ -1,5 +1,4 @@
 flowchart LR
-
     subgraph Displays["Displays"]
         direction LR
         EW["EasyWorship PC<br/>x.x.x.100"]
@@ -10,6 +9,7 @@ flowchart LR
     subgraph PulpitInput["Pulpit HDMI Feed"]
         direction LR
         PULPIT["Pulpit"]
+        PULPIT_SPLITTER["HDMI Splitter"]
         PULPIT_USB["HDMI-to-USB Converter"]
     end
 
@@ -79,7 +79,9 @@ flowchart LR
     EW_SPLITTER -->|"HDMI Out 1"| EW_USB
     EW_USB -->|"USB Video"| STUDIO
 
-    PULPIT -->|"Pulpit HDMI"| PULPIT_USB
+    PULPIT -->|"Pulpit HDMI"| PULPIT_SPLITTER
+    PULPIT_SPLITTER -->|"HDMI Out 1"| PULPIT_USB
+    PULPIT_SPLITTER -->|"HDMI Out 2"| TV
     PULPIT_USB -->|"USB Video"| STUDIO
 
     CAM1 -->|"SDI Out"| SDI1
@@ -118,13 +120,13 @@ flowchart LR
     classDef core fill:#047857,stroke:#34d399,stroke-width:2.5px,color:#ffffff
     classDef broadcast fill:#be123c,stroke:#fb7185,stroke-width:2.5px,color:#ffffff
 
-    class EW,EW_SPLITTER,TV,EW_SEC,EW_USB,PULPIT,PULPIT_USB,CAM1,CAM2,CAM3,CAM4,SDI1,SDI2,SDI3,SDI4,TCC5,TCC6 video
+    class EW,EW_SPLITTER,TV,EW_SEC,EW_USB,PULPIT,PULPIT_SPLITTER,PULPIT_USB,CAM1,CAM2,CAM3,CAM4,SDI1,SDI2,SDI3,SDI4,TCC5,TCC6 video
     class STAGE_AUDIO,SOUNDBOARD,AMBIENT_MIC,AUDIO_MIXER audio
     class DECK,COMPANION,LIGHT_LAPTOP,DMX,STAGE_LIGHTS control
     class STUDIO core
     class YT,IG,FB broadcast
 
-    linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16 stroke:#60a5fa,stroke-width:3px
-    linkStyle 17,18,19,20,21,22,23 stroke:#a78bfa,stroke-width:3px
-    linkStyle 24,25,26,27 stroke:#fbbf24,stroke-width:3px
-    linkStyle 28,29,30 stroke:#34d399,stroke-width:3px
+    linkStyle 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18 stroke:#60a5fa,stroke-width:3px
+    linkStyle 19,20,21,22,23,24,25 stroke:#a78bfa,stroke-width:3px
+    linkStyle 26,27,28,29 stroke:#fbbf24,stroke-width:3px
+    linkStyle 30,31,32 stroke:#34d399,stroke-width:3px
