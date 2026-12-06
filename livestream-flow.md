@@ -4,7 +4,7 @@ subgraph Displays["Displays"]
 
 direction LR
 
-EW["EasyWorship PC<br/>192.168.200.100"]
+EW["EasyWorship PC<br/>x.x.x.100"]
 
 EW_SPLITTER["HDMI Splitter"]
 
@@ -28,13 +28,13 @@ subgraph PTZCams["PTZOptics Cameras"]
 
 direction LR
 
-CAM1["CAM1<br/>192.168.200.200"]
+CAM1["CAM1<br/>x.x.x.200"]
 
-CAM2["CAM2<br/>192.168.200.201"]
+CAM2["CAM2<br/>x.x.x.201"]
 
-CAM3["CAM3<br/>192.168.200.202"]
+CAM3["CAM3<br/>x.x.x.202"]
 
-CAM4["CAM4<br/>192.168.200.203"]
+CAM4["CAM4<br/>x.x.x.203"]
 
 SDI1["SDI-to-USB 1"]
 
@@ -51,9 +51,9 @@ subgraph MevoCams["Mevo Start Cameras"]
 
 direction LR
 
-TCC5["TCC5<br/>192.168.200.X"]
+TCC5["TCC5<br/>x.x.x.x"]
 
-TCC6["TCC6<br/>192.168.200.X"]
+TCC6["TCC6<br/>x.x.x.x"]
 
 end
 
@@ -99,7 +99,7 @@ end
 
 subgraph Core["Production Core"]
 
-STUDIO["iMac<br/>Livestream Software<br/>192.168.200.101"]
+STUDIO["iMac<br/>Livestream Software<br/>x.x.x.101"]
 
 end
 
