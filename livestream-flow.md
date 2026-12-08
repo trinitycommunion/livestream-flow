@@ -6,6 +6,11 @@ flowchart LR
         EW_USB["HDMI-to-USB Converter"]
     end
 
+    subgraph SanctuaryTV["Sanctuary Display"]
+        direction LR
+        TV["Sanctuary TV"]
+    end
+
     subgraph PulpitInput["Pulpit HDMI Feed"]
         direction LR
         PULPIT["Pulpit"]
@@ -54,11 +59,6 @@ flowchart LR
 
     subgraph Core["Production Core"]
         STUDIO["iMac<br/>Livestream Software<br/>x.x.x.101"]
-    end
-
-    subgraph SanctuaryTV["Sanctuary Display"]
-        direction LR
-        TV["Sanctuary TV"]
     end
 
     subgraph SecondaryMonitor["Secondary EasyWorship PC Display"]
