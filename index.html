@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Livestream Signal Flow</title>
+  <title>Livestream Signal Architecture</title>
   <!-- Tailwind CSS CDN for responsive layout and modern UI utilities -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Inter font family -->
@@ -77,11 +77,7 @@
       background-color: var(--bg-canvas);
       background-image: radial-gradient(var(--grid-dot) 1.25px, transparent 1.25px);
       background-size: 22px 22px;
-      user-select: none;
-      touch-action: none;
-    }
-
-    /* Anti-clipping horizontal padding and rounded corners on node shapes */
+    /* Rounded corners on node shapes */
     #mermaid-diagram .node rect,
     #mermaid-diagram .node polygon,
     #mermaid-diagram .node circle,
@@ -90,20 +86,24 @@
       ry: 9px;
     }
 
-    #mermaid-diagram .node foreignObject {
-      overflow: visible !important;
-    }
-
+    /* Ensure node labels render with explicit high contrast and clean wrapping/line-height */
     #mermaid-diagram .node .nodeLabel,
     #mermaid-diagram .node span,
     #mermaid-diagram .node p,
-    #mermaid-diagram .node div,
+    #mermaid-diagram .node div {
+      color: #ffffff !important;
+      line-height: 1.35;
+      display: inline-block;
+      text-align: center;
+      opacity: 1 !important;
+      visibility: visible !important;
+    }
+
     #mermaid-diagram .node text,
     #mermaid-diagram .node tspan {
-      overflow: visible !important;
-      white-space: nowrap !important;
-      padding-left: 6px !important;
-      padding-right: 6px !important;
+      fill: #ffffff !important;
+      opacity: 1 !important;
+      visibility: visible !important;
     }
 
     #mermaid-diagram .edgeLabel {
@@ -146,10 +146,10 @@
       </div>
       <div class="min-w-0">
         <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">
-          Livestream Signal Flow
+          Livestream Signal Architecture
         </h1>
         <p class="text-xs truncate" style="color: var(--text-secondary);">
-          Isolated Livestream Network &bull; Left-to-Right Curved Flow
+          Left-to-Right Curved Flow &bull; Video, Audio, Control &amp; Broadcast
         </p>
       </div>
     </div>
@@ -301,11 +301,10 @@
 
   <script>
     /**
-     * Mermaid v11.4.1 Livestream Signal & Network Architecture
+     * Mermaid v11.4.1 Livestream Signal Architecture
      * - Left-to-right flow (flowchart LR) with smooth 'basis' curves.
      * - Generous spacing: nodeSpacing: 60, rankSpacing: 135.
-     * - No post-render left/right edge snapping.
-     * - Anti-clipping horizontal padding + post-render text bounding-box expansion.
+     * - Native Mermaid box sizing & SVG text rendering so labels never disappear or clip.
      */
     const MERMAID_CODE = `flowchart LR
     subgraph Displays["Displays"]
@@ -522,60 +521,6 @@
       applyTransform();
     }
 
-    /**
-     * Expands node shapes after render so text labels never clip at box edges.
-     * Intentionally leaves edge paths untouched (no left/right edge snapping).
-     */
-    function expandNodeBoxesForText() {
-      const svg = diagramEl.querySelector("svg");
-      if (!svg) return;
-
-      const nodes = svg.querySelectorAll("g.node");
-      nodes.forEach((node) => {
-        try {
-          const shape = node.querySelector("rect, polygon, ellipse");
-          if (!shape) return;
-
-          const labelGroup = node.querySelector("g.label") || node.querySelector(".nodeLabel") || node.querySelector("foreignObject");
-          if (!labelGroup || typeof labelGroup.getBBox !== "function" || typeof shape.getBBox !== "function") return;
-
-          const labelBox = labelGroup.getBBox();
-          const shapeBox = shape.getBBox();
-
-          if (!Number.isFinite(labelBox.width) || !Number.isFinite(shapeBox.width)) return;
-
-          const horizontalPad = 40;
-          const verticalPad = 20;
-
-          const neededW = Math.max(shapeBox.width, labelBox.width + horizontalPad);
-          const neededH = Math.max(shapeBox.height, labelBox.height + verticalPad);
-
-          const deltaW = neededW - shapeBox.width;
-          const deltaH = neededH - shapeBox.height;
-
-          if (deltaW > 0 || deltaH > 0) {
-            const newX = shapeBox.x - Math.max(0, deltaW / 2);
-            const newY = shapeBox.y - Math.max(0, deltaH / 2);
-
-            if (shape.tagName.toLowerCase() === "rect") {
-              shape.setAttribute("x", newX.toFixed(1));
-              shape.setAttribute("y", newY.toFixed(1));
-              shape.setAttribute("width", neededW.toFixed(1));
-              shape.setAttribute("height", neededH.toFixed(1));
-            } else if (shape.tagName.toLowerCase() === "polygon") {
-              const x0 = newX.toFixed(1);
-              const x1 = (newX + neededW).toFixed(1);
-              const y0 = newY.toFixed(1);
-              const y1 = (newY + neededH).toFixed(1);
-              shape.setAttribute("points", `${x0},${y0} ${x1},${y0} ${x1},${y1} ${x0},${y1}`);
-            }
-          }
-        } catch (err) {
-          console.warn("Skipped node box adjustment:", err);
-        }
-      });
-    }
-
     async function renderDiagram(themeName) {
       errorBanner.classList.add("hidden");
       errorBanner.textContent = "";
@@ -592,7 +537,7 @@
           rankSpacing: 135,
           padding: 22,
           useMaxWidth: false,
-          htmlLabels: true,
+          htmlLabels: false,
         },
       });
 
@@ -602,7 +547,6 @@
 
       try {
         await mermaid.run({ nodes: [diagramEl] });
-        expandNodeBoxesForText();
         requestAnimationFrame(() => {
           fitToViewport();
         });
