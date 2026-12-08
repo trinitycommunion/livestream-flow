@@ -1,488 +1,323 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sanctuary Production &amp; Livestream Signal Flow</title>
-
-  <!-- Load Inter & JetBrains Mono fonts and Tailwind CSS -->
+  <title>Livestream Signal Flow</title>
+  <!-- Tailwind CSS CDN for responsive layout and modern UI utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter font family -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Load Mermaid.js with ESM module + UMD fallback for reliable GitHub Pages hosting -->
-  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
-  <script type="module">
-    try {
-      if (!window.mermaid) {
-        const mermaidModule = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
-        window.mermaid = mermaidModule.default || mermaidModule;
-        window.dispatchEvent(new Event('mermaid-ready'));
-      }
-    } catch (err) {
-      console.warn('ESM Mermaid import fallback warning:', err);
-    }
-  </script>
-
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Mermaid v11.4.1 via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
   <script>
     tailwind.config = {
-      darkMode: 'class',
+      darkMode: ['class', '[data-theme="dark"]'],
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
           },
         },
       },
     };
   </script>
-
   <style>
-    /* Default Light Mode CSS Variables */
     :root {
-      --bg-page: #f8fafc;
+      --bg-page: #f1f5f9;
       --bg-surface: #ffffff;
-      --bg-subtle: #f1f5f9;
-      --bg-hover: #e2e8f0;
-      --bg-code: #f8fafc;
+      --bg-elevated: #f8fafc;
+      --bg-canvas: #f8fafc;
+      --border-subtle: rgba(15, 23, 42, 0.12);
+      --border-strong: rgba(15, 23, 42, 0.24);
       --text-primary: #0f172a;
-      --text-secondary: #334155;
-      --text-muted: #64748b;
-      --border-subtle: #e2e8f0;
-      --border-strong: #cbd5e1;
-      --dot-color: rgba(15, 23, 42, 0.11);
-      --panel-bg: rgba(255, 255, 255, 0.94);
-      --shadow-float: 0 12px 28px -6px rgba(15, 23, 42, 0.12), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
-      --diagram-shadow: 0 14px 32px rgba(15, 23, 42, 0.08);
+      --text-secondary: #475569;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 10px 25px rgba(15, 23, 42, 0.1);
+      --grid-dot: rgba(15, 23, 42, 0.11);
     }
 
-    /* Dark Mode CSS Variables when toggled */
-    html.dark {
+    html[data-theme="dark"] {
       --bg-page: #090d16;
       --bg-surface: #111827;
-      --bg-subtle: #161f33;
-      --bg-hover: #1e2942;
-      --bg-code: #0b101b;
+      --bg-elevated: #172033;
+      --bg-canvas: #0c1220;
+      --border-subtle: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(148, 163, 184, 0.32);
       --text-primary: #f1f5f9;
-      --text-secondary: #cbd5e1;
-      --text-muted: #94a3b8;
-      --border-subtle: #1e293b;
-      --border-strong: #2d3b55;
-      --dot-color: rgba(148, 163, 184, 0.14);
-      --panel-bg: rgba(17, 24, 39, 0.94);
-      --shadow-float: 0 16px 32px -8px rgba(0, 0, 0, 0.55);
-      --diagram-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      --text-secondary: #94a3b8;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.45);
+      --grid-dot: rgba(148, 163, 184, 0.12);
     }
 
-    /* Page layout using theme variables without touching SVG shape fills/strokes */
+    * {
+      box-sizing: border-box;
+    }
+
     html, body {
       height: 100%;
+      width: 100%;
       margin: 0;
       padding: 0;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background-color: var(--bg-page);
       color: var(--text-primary);
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      overflow: hidden;
       transition: background-color 0.2s ease, color 0.2s ease;
     }
 
-    .studio-header {
-      background-color: var(--panel-bg);
-      border-bottom: 1px solid var(--border-subtle);
-      backdrop-filter: blur(10px);
-    }
-
-    .studio-btn {
-      background-color: var(--bg-surface);
-      color: var(--text-primary);
-      border: 1px solid var(--border-strong);
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    }
-
-    .studio-btn:hover {
-      background-color: var(--bg-hover);
-    }
-
-    .floating-card {
-      background-color: var(--panel-bg);
-      border: 1px solid var(--border-strong);
-      box-shadow: var(--shadow-float);
-      backdrop-filter: blur(12px);
-    }
-
-    .source-drawer {
-      background-color: var(--bg-surface);
-      border-left: 1px solid var(--border-strong);
-    }
-
-    .source-code-area {
-      background-color: var(--bg-code);
-      color: var(--text-primary);
-    }
-
-    /* Subtle dot-grid canvas background */
-    .canvas-grid {
-      background-color: var(--bg-page);
-      background-image: radial-gradient(circle at 1px 1px, var(--dot-color) 1px, transparent 0);
-      background-size: 24px 24px;
-    }
-
-    /* Smooth pan/zoom viewport */
-    #viewport {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      cursor: grab;
+    .viewport-canvas {
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(var(--grid-dot) 1.25px, transparent 1.25px);
+      background-size: 22px 22px;
       user-select: none;
       touch-action: none;
     }
 
-    #viewport.is-panning {
-      cursor: grabbing;
+    /* Anti-clipping horizontal padding and rounded corners on node shapes */
+    #mermaid-diagram .node rect,
+    #mermaid-diagram .node polygon,
+    #mermaid-diagram .node circle,
+    #mermaid-diagram .node ellipse {
+      rx: 9px;
+      ry: 9px;
     }
 
-    #diagram-stage {
-      position: absolute;
-      top: 0;
-      left: 0;
-      transform-origin: 0 0;
-      will-change: transform;
+    #mermaid-diagram .node foreignObject {
+      overflow: visible !important;
     }
 
-    /* Keep Mermaid SVG sizing clean without overriding classDef colors */
-    #diagram-stage > svg {
-      display: block;
-      max-width: none;
-      height: auto;
-      filter: var(--diagram-shadow);
+    #mermaid-diagram .node .nodeLabel,
+    #mermaid-diagram .node span,
+    #mermaid-diagram .node p,
+    #mermaid-diagram .node div,
+    #mermaid-diagram .node text,
+    #mermaid-diagram .node tspan {
+      overflow: visible !important;
+      white-space: nowrap !important;
+      padding-left: 6px !important;
+      padding-right: 6px !important;
     }
 
-    /* Custom subtle scrollbars */
-    ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
+    #mermaid-diagram .edgeLabel {
+      padding: 2px 6px;
+      border-radius: 5px;
     }
-    ::-webkit-scrollbar-track {
-      background: var(--bg-subtle);
-    }
-    ::-webkit-scrollbar-thumb {
-      background: var(--border-strong);
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: var(--text-muted);
+
+    @media print {
+      header,
+      #legend-bar,
+      #hint-chip,
+      #toast {
+        display: none !important;
+      }
+      html, body, .h-screen, #viewport {
+        height: auto !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+      }
+      #canvas-stage {
+        position: static !important;
+        transform: none !important;
+        padding: 0 !important;
+      }
     }
   </style>
 </head>
-<body class="flex flex-col h-screen w-screen overflow-hidden">
+<body class="h-screen w-screen overflow-hidden flex flex-col">
+  <!-- Top Header & Controls -->
+  <header
+    class="w-full px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-b"
+    style="background-color: var(--bg-surface); border-color: var(--border-subtle); box-shadow: var(--shadow-sm);"
+  >
+    <div class="flex items-center gap-3 min-w-0">
+      <div
+        class="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-xs tracking-wider shrink-0"
+        style="background: linear-gradient(135deg, #2563eb, #059669);"
+      >
+        AV
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">
+          Livestream Signal Flow
+        </h1>
+        <p class="text-xs truncate" style="color: var(--text-secondary);">
+          Isolated Livestream Network &bull; Left-to-Right Curved Flow
+        </p>
+      </div>
+    </div>
 
-  <!-- Compact Studio Top Header -->
-  <header id="app-header" class="studio-header z-30 shrink-0 px-3 sm:px-5 py-2.5">
-    <div class="flex flex-wrap items-center justify-between gap-2.5">
-      <!-- Title & Subtitle -->
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-600/12 border border-emerald-600/25 text-emerald-700 dark:text-emerald-400 shrink-0">
-          <!-- Signal / Broadcast Icon -->
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-            <circle cx="12" cy="13" r="4"></circle>
-          </svg>
-        </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 class="text-sm sm:text-base font-semibold tracking-tight truncate" style="color: var(--text-primary);">
-              Sanctuary Production &amp; Livestream Signal Flow
-            </h1>
-            <span class="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-medium rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 border border-emerald-600/25">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-              GitHub Pages Ready
-            </span>
-          </div>
-          <p class="text-[11px] sm:text-xs truncate" style="color: var(--text-muted);">
-            EasyWorship · HDMI Splitter · PTZ &amp; Mevo Cameras · BitFocus Companion · Audio Mixer · Sanctuary TV &amp; RTMP Feeds
-          </p>
-        </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Zoom & Fit/Reset Group -->
+      <div
+        class="inline-flex items-center rounded-lg overflow-hidden border"
+        style="background-color: var(--bg-elevated); border-color: var(--border-subtle);"
+        role="group"
+        aria-label="Zoom controls"
+      >
+        <button
+          id="zoom-out"
+          type="button"
+          title="Zoom Out (-)"
+          aria-label="Zoom Out"
+          class="h-8 px-2.5 text-sm font-semibold hover:bg-indigo-500/15 transition cursor-pointer"
+        >
+          &minus;
+        </button>
+        <span
+          id="zoom-readout"
+          class="min-w-[52px] text-center text-xs font-semibold tabular-nums px-1.5"
+          style="color: var(--text-secondary);"
+        >
+          100%
+        </span>
+        <button
+          id="zoom-in"
+          type="button"
+          title="Zoom In (+)"
+          aria-label="Zoom In"
+          class="h-8 px-2.5 text-sm font-semibold hover:bg-indigo-500/15 transition cursor-pointer border-l"
+          style="border-color: var(--border-subtle);"
+        >
+          +
+        </button>
+        <button
+          id="zoom-reset"
+          type="button"
+          title="Fit Diagram to Viewport (0)"
+          class="h-8 px-3 text-xs font-semibold hover:bg-indigo-500/15 transition cursor-pointer border-l"
+          style="border-color: var(--border-subtle);"
+        >
+          Fit / Reset
+        </button>
       </div>
 
-      <!-- Action & Utility Controls -->
-      <div class="flex items-center flex-wrap gap-1.5 sm:gap-2">
-        <!-- Light / Dark Theme Toggle (Defaults to Light Mode) -->
-        <button
-          id="btn-toggle-theme"
-          type="button"
-          class="studio-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors"
-          title="Switch between Light and Dark mode"
-          aria-label="Toggle Light or Dark theme"
-        >
-          <!-- Moon icon (shown in Light mode to switch to Dark) -->
-          <svg id="icon-theme-moon" class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
-          </svg>
-          <!-- Sun icon (shown in Dark mode to switch to Light) -->
-          <svg id="icon-theme-sun" class="hidden w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-          </svg>
-          <span id="label-theme">Dark Mode</span>
-        </button>
+      <!-- Legend Toggle -->
+      <button
+        id="toggle-legend"
+        type="button"
+        aria-expanded="true"
+        aria-controls="legend-bar"
+        class="h-8 px-3 rounded-lg text-xs font-semibold border hover:bg-indigo-500/15 transition cursor-pointer"
+        style="background-color: var(--bg-elevated); border-color: var(--border-subtle);"
+      >
+        Legend
+      </button>
 
-        <!-- Toggle Mermaid Source Drawer -->
-        <button
-          id="btn-toggle-source"
-          type="button"
-          class="studio-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors"
-          title="View raw Mermaid source code"
-        >
-          <svg class="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-          </svg>
-          <span>Source</span>
-        </button>
+      <!-- Light / Dark Theme Toggle -->
+      <button
+        id="toggle-theme"
+        type="button"
+        class="h-8 px-3 rounded-lg text-xs font-semibold border hover:bg-indigo-500/15 transition cursor-pointer"
+        style="background-color: var(--bg-elevated); border-color: var(--border-subtle);"
+      >
+        Light Mode
+      </button>
 
-        <!-- Copy Mermaid Source -->
-        <button
-          id="btn-copy-mermaid"
-          type="button"
-          class="studio-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors"
-          title="Copy Mermaid source to clipboard"
-        >
-          <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-          </svg>
-          <span>Copy Mermaid</span>
-        </button>
-
-        <!-- Download SVG -->
-        <button
-          id="btn-download-svg"
-          type="button"
-          class="studio-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors"
-          title="Download diagram as SVG"
-        >
-          <svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
-          <span>Download SVG</span>
-        </button>
-
-        <!-- Toggle Legend Visibility -->
-        <button
-          id="btn-toggle-hud"
-          type="button"
-          class="studio-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors"
-          title="Show or hide signal legend"
-        >
-          <svg class="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-          </svg>
-          <span id="label-hud">Hide Legend</span>
-        </button>
-
-        <!-- Toggle Fullscreen -->
-        <button
-          id="btn-fullscreen"
-          type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors shadow-sm"
-          title="Toggle fullscreen view"
-        >
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-          </svg>
-          <span id="label-fullscreen" class="hidden sm:inline">Fullscreen</span>
-        </button>
-      </div>
+      <!-- Copy Mermaid Code Button -->
+      <button
+        id="copy-mermaid"
+        type="button"
+        class="h-8 px-3.5 rounded-lg text-xs font-semibold text-white transition cursor-pointer shadow-sm"
+        style="background-color: var(--accent);"
+      >
+        Copy Mermaid Code
+      </button>
     </div>
   </header>
 
-  <!-- Main Interactive Workspace -->
-  <div class="relative flex-1 flex min-h-0 overflow-hidden">
+  <!-- Signal Domain Color Legend -->
+  <div
+    id="legend-bar"
+    role="region"
+    aria-label="Signal color legend"
+    class="w-full px-3 sm:px-6 py-2 flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs z-10 border-b max-h-36 sm:max-h-none overflow-y-auto sm:overflow-visible shrink-0"
+    style="background-color: var(--bg-elevated); border-color: var(--border-subtle);"
+  >
+    <span class="font-semibold mr-1 shrink-0" style="color: var(--text-secondary);">Signal Legend:</span>
 
-    <!-- Pan & Zoom Canvas Viewport -->
-    <main id="viewport" class="canvas-grid flex-1 w-full h-full">
-      <div id="diagram-stage">
-        <!-- Rendered Mermaid SVG will be injected here -->
-      </div>
+    <span class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-semibold text-[11px] sm:text-[11.5px] bg-blue-500/15 border border-blue-400/40 text-blue-700 dark:text-blue-300 shrink-0">
+      <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+      Video (Blue)
+    </span>
 
-      <!-- Loading / Error Banner -->
-      <div id="status-overlay" class="pointer-events-none absolute inset-0 flex items-center justify-center p-4 z-10">
-        <div id="loading-card" class="floating-card flex items-center gap-3 px-4 py-3 rounded-xl text-sm">
-          <svg class="w-4 h-4 animate-spin text-blue-600 dark:text-sky-400" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-          </svg>
-          <span>Rendering Mermaid flowchart…</span>
-        </div>
+    <span class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-semibold text-[11px] sm:text-[11.5px] bg-amber-500/15 border border-amber-400/40 text-amber-800 dark:text-amber-300 shrink-0">
+      <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+      Audio (Amber)
+    </span>
 
-        <div id="error-card" class="pointer-events-auto hidden max-w-lg w-full rounded-2xl bg-rose-50 dark:bg-rose-950/95 border border-rose-300 dark:border-rose-500/40 p-5 shadow-xl text-rose-900 dark:text-rose-100">
-          <div class="flex items-start gap-3">
-            <svg class="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            <div class="flex-1 min-w-0">
-              <h2 class="text-sm font-semibold">Diagram Render Error</h2>
-              <p id="error-message" class="mt-1 text-xs font-mono whitespace-pre-wrap break-words"></p>
-            </div>
-          </div>
-        </div>
-      </div>
+    <span class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-semibold text-[11px] sm:text-[11.5px] bg-purple-500/15 border border-purple-400/40 text-purple-800 dark:text-purple-300 shrink-0">
+      <span class="w-2 h-2 rounded-full bg-purple-500"></span>
+      Control (Purple)
+    </span>
 
-      <!-- Signal-Type Legend Panel (Bottom Left) -->
-      <aside
-        id="legend-panel"
-        aria-label="Signal type legend"
-        class="floating-card z-20 absolute bottom-3 left-3 sm:bottom-4 sm:left-4 max-w-[calc(100vw-1.5rem)] rounded-2xl px-3.5 py-2.5 transition-all duration-200"
-      >
-        <div class="flex items-center justify-between gap-4 mb-1.5">
-          <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Signal Legend</span>
-          <span class="hidden sm:inline text-[11px]" style="color: var(--text-muted);">Scroll to zoom · Drag to pan</span>
-        </div>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium" style="color: var(--text-primary);">
-          <!-- Video (#1d4ed8 / #60a5fa) -->
-          <div class="flex items-center gap-2">
-            <span class="w-3.5 h-3.5 rounded-md bg-[#1d4ed8] border-2 border-[#60a5fa] shrink-0"></span>
-            <span>Video</span>
-          </div>
-          <!-- Audio (#b45309 / #fbbf24) -->
-          <div class="flex items-center gap-2">
-            <span class="w-3.5 h-3.5 rounded-md bg-[#b45309] border-2 border-[#fbbf24] shrink-0"></span>
-            <span>Audio</span>
-          </div>
-          <!-- Control (#6d28d9 / #a78bfa) -->
-          <div class="flex items-center gap-2">
-            <span class="w-3.5 h-3.5 rounded-md bg-[#6d28d9] border-2 border-[#a78bfa] shrink-0"></span>
-            <span>Control</span>
-          </div>
-          <!-- Core (#047857 / #34d399) -->
-          <div class="flex items-center gap-2">
-            <span class="w-3.5 h-3.5 rounded-md bg-[#047857] border-2 border-[#34d399] shrink-0"></span>
-            <span>Core</span>
-          </div>
-          <!-- Broadcast (#be123c / #fb7185) -->
-          <div class="flex items-center gap-2">
-            <span class="w-3.5 h-3.5 rounded-md bg-[#be123c] border-2 border-[#fb7185] shrink-0"></span>
-            <span>Broadcast</span>
-          </div>
-        </div>
-      </aside>
+    <span class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-semibold text-[11px] sm:text-[11.5px] bg-emerald-500/15 border border-emerald-400/40 text-emerald-800 dark:text-emerald-300 shrink-0">
+      <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+      Production Core (Emerald)
+    </span>
 
-      <!-- Floating Pan & Zoom Controls (Bottom Right) -->
-      <div
-        id="zoom-controls"
-        aria-label="Pan and zoom controls"
-        class="floating-card z-20 absolute bottom-3 right-3 sm:bottom-4 sm:right-4 flex items-center gap-1 rounded-2xl p-1.5"
-      >
-        <button
-          id="btn-zoom-out"
-          type="button"
-          class="studio-btn p-2 rounded-xl active:scale-95 transition"
-          title="Zoom out (-)"
-          aria-label="Zoom out"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4" />
-          </svg>
-        </button>
-
-        <button
-          id="btn-zoom-reset"
-          type="button"
-          class="studio-btn px-2.5 py-1.5 rounded-xl text-xs font-mono font-medium transition min-w-[3.75rem] text-center"
-          title="Reset zoom to 100% (0)"
-          aria-label="Reset zoom to 100%"
-        >
-          100%
-        </button>
-
-        <button
-          id="btn-zoom-in"
-          type="button"
-          class="studio-btn p-2 rounded-xl active:scale-95 transition"
-          title="Zoom in (+)"
-          aria-label="Zoom in"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-        </button>
-
-        <div class="w-px h-5 mx-0.5" style="background-color: var(--border-strong);"></div>
-
-        <button
-          id="btn-fit-screen"
-          type="button"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-blue-600/12 hover:bg-blue-600/20 text-blue-700 dark:text-sky-300 border border-blue-600/25 active:scale-95 transition"
-          title="Fit entire diagram to screen (F)"
-          aria-label="Fit diagram to screen"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
-          </svg>
-          <span class="hidden sm:inline">Fit</span>
-        </button>
-      </div>
-
-      <!-- Toast Notification Banner -->
-      <div
-        id="toast-banner"
-        role="status"
-        aria-live="polite"
-        class="pointer-events-none z-40 fixed top-16 right-4 opacity-0 translate-y-2 transition-all duration-200 rounded-xl bg-emerald-700 dark:bg-emerald-950/95 border border-emerald-500/50 px-3.5 py-2 text-xs font-medium text-white dark:text-emerald-200 shadow-xl flex items-center gap-2"
-      >
-        <svg class="w-4 h-4 text-emerald-200 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-        </svg>
-        <span id="toast-message">Copied to clipboard</span>
-      </div>
-    </main>
-
-    <!-- Collapsible Mermaid Source Drawer (Right Side) -->
-    <aside
-      id="source-drawer"
-      aria-label="Mermaid source code"
-      class="source-drawer hidden w-full sm:w-[430px] lg:w-[480px] shrink-0 flex flex-col z-20"
-    >
-      <div class="flex items-center justify-between px-4 py-3" style="border-bottom: 1px solid var(--border-subtle);">
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">Mermaid Source</span>
-          <span class="text-[11px] font-mono" style="color: var(--text-muted);">flowchart LR</span>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <button
-            id="btn-drawer-copy"
-            type="button"
-            class="px-2.5 py-1 text-xs font-medium rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 border border-emerald-600/30 transition-colors"
-          >
-            Copy
-          </button>
-          <button
-            id="btn-close-drawer"
-            type="button"
-            class="studio-btn p-1.5 rounded-lg transition-colors"
-            aria-label="Close source drawer"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-      </div>
-      <div class="source-code-area flex-1 overflow-auto p-4">
-        <pre id="mermaid-source-code" class="text-xs font-mono leading-relaxed whitespace-pre"></pre>
-      </div>
-    </aside>
+    <span class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-semibold text-[11px] sm:text-[11.5px] bg-rose-500/15 border border-rose-400/40 text-rose-800 dark:text-rose-300 shrink-0">
+      <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+      Broadcast Outputs (Rose)
+    </span>
   </div>
 
+  <!-- Interactive Pan & Zoom Viewport -->
+  <main
+    id="viewport"
+    tabindex="0"
+    aria-label="Interactive diagram canvas"
+    class="viewport-canvas relative flex-1 w-full overflow-hidden cursor-grab active:cursor-grabbing"
+  >
+    <div id="error-banner" role="alert" class="hidden max-w-2xl mx-auto mt-12 p-4 rounded-xl border border-rose-500/40 bg-rose-500/10 text-sm"></div>
+
+    <div id="canvas-stage" class="absolute top-0 left-0 origin-top-left will-change-transform p-12">
+      <pre id="mermaid-diagram" class="mermaid"></pre>
+    </div>
+
+    <div
+      id="hint-chip"
+      class="fixed bottom-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full text-[11.5px] border pointer-events-none z-10 whitespace-nowrap"
+      style="background-color: var(--bg-surface); color: var(--text-secondary); border-color: var(--border-subtle); box-shadow: var(--shadow-sm);"
+    >
+      Drag to pan &bull; Scroll or use toolbar buttons to zoom &bull; Click &ldquo;Fit / Reset&rdquo; to center
+    </div>
+
+    <div
+      id="toast"
+      role="status"
+      aria-live="polite"
+      class="fixed bottom-14 right-4 px-3.5 py-2 rounded-lg text-xs font-semibold border opacity-0 translate-y-2 transition-all duration-200 pointer-events-none z-30"
+      style="background-color: var(--bg-surface); color: var(--text-primary); border-color: var(--border-strong); box-shadow: var(--shadow-md);"
+    ></div>
+  </main>
+
   <script>
-    // Exact Mermaid flowchart with all subgraphs, nodes, edges, and classDef styles preserved
-    const MERMAID_SOURCE = `flowchart LR
+    /**
+     * Mermaid v11.4.1 Livestream Signal & Network Architecture
+     * - Left-to-right flow (flowchart LR) with smooth 'basis' curves.
+     * - Generous spacing: nodeSpacing: 60, rankSpacing: 135.
+     * - No post-render left/right edge snapping.
+     * - Anti-clipping horizontal padding + post-render text bounding-box expansion.
+     */
+    const MERMAID_CODE = `flowchart LR
     subgraph Displays["Displays"]
         direction LR
         EW["EasyWorship PC<br/>x.x.x.100"]
         EW_SPLITTER["HDMI Splitter"]
         EW_USB["HDMI-to-USB Converter"]
+    end
+
+    subgraph SanctuaryTV["Sanctuary Display"]
+        direction LR
+        TV["Sanctuary TV"]
     end
 
     subgraph PulpitInput["Pulpit HDMI Feed"]
@@ -533,11 +368,6 @@
 
     subgraph Core["Production Core"]
         STUDIO["iMac<br/>Livestream Software<br/>x.x.x.101"]
-    end
-
-    subgraph SanctuaryTV["Sanctuary Display"]
-        direction LR
-        TV["Sanctuary TV"]
     end
 
     subgraph SecondaryMonitor["Secondary EasyWorship PC Display"]
@@ -610,485 +440,282 @@
     linkStyle 26,27,28,29 stroke:#fbbf24,stroke-width:3px
     linkStyle 30,31,32 stroke:#34d399,stroke-width:3px`;
 
-    // Application state (defaults to Light mode)
-    const state = {
-      isDark: false,
-      scale: 1,
-      minScale: 0.15,
-      maxScale: 4,
-      panX: 40,
-      panY: 40,
-      isPanning: false,
-      startX: 0,
-      startY: 0,
-      diagramWidth: 1200,
-      diagramHeight: 800,
-      legendVisible: true,
-      sourceOpen: false,
-    };
+    const diagramEl = document.getElementById("mermaid-diagram");
+    const viewport = document.getElementById("viewport");
+    const stage = document.getElementById("canvas-stage");
+    const zoomReadout = document.getElementById("zoom-readout");
+    const errorBanner = document.getElementById("error-banner");
+    const legendBar = document.getElementById("legend-bar");
+    const toggleLegendBtn = document.getElementById("toggle-legend");
+    const toggleThemeBtn = document.getElementById("toggle-theme");
+    const copyBtn = document.getElementById("copy-mermaid");
+    const toast = document.getElementById("toast");
 
-    // DOM element references
-    const viewport = document.getElementById('viewport');
-    const stage = document.getElementById('diagram-stage');
-    const loadingCard = document.getElementById('loading-card');
-    const errorCard = document.getElementById('error-card');
-    const errorMessage = document.getElementById('error-message');
-    const zoomResetBtn = document.getElementById('btn-zoom-reset');
-    const legendPanel = document.getElementById('legend-panel');
-    const labelHud = document.getElementById('label-hud');
-    const labelTheme = document.getElementById('label-theme');
-    const iconThemeMoon = document.getElementById('icon-theme-moon');
-    const iconThemeSun = document.getElementById('icon-theme-sun');
-    const sourceDrawer = document.getElementById('source-drawer');
-    const mermaidSourceCode = document.getElementById('mermaid-source-code');
-    const toastBanner = document.getElementById('toast-banner');
-    const toastMessage = document.getElementById('toast-message');
+    let scale = 1;
+    let panX = 24;
+    let panY = 24;
+    let isPanning = false;
+    let startX = 0;
+    let startY = 0;
 
-    let toastTimeout = null;
-
-    /**
-     * Display a non-blocking toast notification.
-     */
-    function showToast(msg) {
-      toastMessage.textContent = msg;
-      toastBanner.classList.remove('opacity-0', 'translate-y-2');
-      toastBanner.classList.add('opacity-100', 'translate-y-0');
-
-      if (toastTimeout) clearTimeout(toastTimeout);
-      toastTimeout = setTimeout(() => {
-        toastBanner.classList.remove('opacity-100', 'translate-y-0');
-        toastBanner.classList.add('opacity-0', 'translate-y-2');
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.remove("opacity-0", "translate-y-2");
+      toast.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        toast.classList.remove("opacity-100", "translate-y-0");
+        toast.classList.add("opacity-0", "translate-y-2");
       }, 2200);
     }
 
-    /**
-     * Build Mermaid 'base' theme configuration tailored for Light or Dark mode
-     * without overriding explicit classDef node styles.
-     */
-    function getMermaidConfig(darkMode) {
-      if (!darkMode) {
-        return {
-          startOnLoad: false,
-          theme: 'base',
-          securityLevel: 'loose',
-          themeVariables: {
-            background: '#f8fafc',
-            primaryColor: '#eff6ff',
-            primaryTextColor: '#0f172a',
-            primaryBorderColor: '#94a3b8',
-            secondaryColor: '#f1f5f9',
-            secondaryTextColor: '#0f172a',
-            secondaryBorderColor: '#cbd5e1',
-            tertiaryColor: '#ffffff',
-            tertiaryTextColor: '#0f172a',
-            tertiaryBorderColor: '#cbd5e1',
-            lineColor: '#475569',
-            edgeLabelBackground: '#ffffff',
-            clusterBkg: '#ffffff',
-            clusterBorder: '#cbd5e1',
-            titleColor: '#0f172a',
-            fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
-          },
-          flowchart: {
-            useMaxWidth: false,
-            htmlLabels: true,
-            curve: 'basis',
-          },
-        };
-      }
-
-      return {
-        startOnLoad: false,
-        theme: 'base',
-        securityLevel: 'loose',
-        themeVariables: {
-          background: '#090d16',
-          primaryColor: '#1e293b',
-          primaryTextColor: '#f8fafc',
-          primaryBorderColor: '#475569',
-          secondaryColor: '#111827',
-          secondaryTextColor: '#f1f5f9',
-          secondaryBorderColor: '#334155',
-          tertiaryColor: '#161f33',
-          tertiaryTextColor: '#f8fafc',
-          tertiaryBorderColor: '#334155',
-          lineColor: '#94a3b8',
-          edgeLabelBackground: '#111827',
-          clusterBkg: '#111827',
-          clusterBorder: '#334155',
-          titleColor: '#f8fafc',
-          fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
-        },
-        flowchart: {
-          useMaxWidth: false,
-          htmlLabels: true,
-          curve: 'basis',
-        },
-      };
+    function applyTransform() {
+      stage.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+      zoomReadout.textContent = `${Math.round(scale * 100)}%`;
     }
 
-    /**
-     * Synchronize HTML class and toggle button appearance for Light/Dark mode.
-     */
-    function applyThemeClass() {
-      document.documentElement.classList.toggle('dark', state.isDark);
-      if (state.isDark) {
-        labelTheme.textContent = 'Light Mode';
-        iconThemeMoon.classList.add('hidden');
-        iconThemeSun.classList.remove('hidden');
-      } else {
-        labelTheme.textContent = 'Dark Mode';
-        iconThemeMoon.classList.remove('hidden');
-        iconThemeSun.classList.add('hidden');
-      }
+    function fitToViewport() {
+      const svg = diagramEl.querySelector("svg");
+      if (!svg) return;
+
+      const prevTransform = stage.style.transform;
+      stage.style.transform = "translate(0px, 0px) scale(1)";
+
+      const viewRect = viewport.getBoundingClientRect();
+      const svgRect = svg.getBoundingClientRect();
+
+      const contentW = Math.max(svgRect.width, 1);
+      const contentH = Math.max(svgRect.height, 1);
+      const pad = 64;
+
+      const availW = Math.max(viewRect.width - pad, 200);
+      const availH = Math.max(viewRect.height - pad, 200);
+
+      const fitScale = Math.min(availW / contentW, availH / contentH, 1.35);
+      scale = Math.max(0.2, Math.min(fitScale, 3.5));
+
+      const scaledW = contentW * scale;
+      const scaledH = contentH * scale;
+
+      panX = Math.max(16, (viewRect.width - scaledW) / 2);
+      panY = Math.max(16, (viewRect.height - scaledH) / 2);
+
+      stage.style.transform = prevTransform;
+      applyTransform();
     }
 
-    /**
-     * Apply pan and zoom transform to diagram stage.
-     */
-    function updateTransform() {
-      stage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.scale})`;
-      zoomResetBtn.textContent = `${Math.round(state.scale * 100)}%`;
-    }
-
-    /**
-     * Zoom toward a focal point in the viewport.
-     */
-    function zoomTo(targetScale, focalX = null, focalY = null) {
-      const clampedScale = Math.min(state.maxScale, Math.max(state.minScale, targetScale));
+    function zoomBy(factor, originX, originY) {
       const rect = viewport.getBoundingClientRect();
-      const cx = focalX !== null ? focalX : rect.width / 2;
-      const cy = focalY !== null ? focalY : rect.height / 2;
+      const cx = originX ?? rect.width / 2;
+      const cy = originY ?? rect.height / 2;
 
-      const worldX = (cx - state.panX) / state.scale;
-      const worldY = (cy - state.panY) / state.scale;
+      const nextScale = Math.max(0.2, Math.min(scale * factor, 3.5));
+      if (nextScale === scale) return;
 
-      state.scale = clampedScale;
-      state.panX = cx - worldX * state.scale;
-      state.panY = cy - worldY * state.scale;
+      const worldX = (cx - panX) / scale;
+      const worldY = (cy - panY) / scale;
 
-      updateTransform();
+      scale = nextScale;
+      panX = cx - worldX * scale;
+      panY = cy - worldY * scale;
+
+      applyTransform();
     }
 
     /**
-     * Fit the entire diagram comfortably inside the viewport.
+     * Expands node shapes after render so text labels never clip at box edges.
+     * Intentionally leaves edge paths untouched (no left/right edge snapping).
      */
-    function fitToScreen() {
-      const rect = viewport.getBoundingClientRect();
-      const padding = 48;
-      const usableW = Math.max(200, rect.width - padding * 2);
-      const usableH = Math.max(200, rect.height - padding * 2);
+    function expandNodeBoxesForText() {
+      const svg = diagramEl.querySelector("svg");
+      if (!svg) return;
 
-      const scaleX = usableW / Math.max(1, state.diagramWidth);
-      const scaleY = usableH / Math.max(1, state.diagramHeight);
-      const bestScale = Math.min(state.maxScale, Math.max(state.minScale, Math.min(scaleX, scaleY)));
+      const nodes = svg.querySelectorAll("g.node");
+      nodes.forEach((node) => {
+        try {
+          const shape = node.querySelector("rect, polygon, ellipse");
+          if (!shape) return;
 
-      state.scale = bestScale;
-      state.panX = (rect.width - state.diagramWidth * state.scale) / 2;
-      state.panY = (rect.height - state.diagramHeight * state.scale) / 2;
+          const labelGroup = node.querySelector("g.label") || node.querySelector(".nodeLabel") || node.querySelector("foreignObject");
+          if (!labelGroup || typeof labelGroup.getBBox !== "function" || typeof shape.getBBox !== "function") return;
 
-      updateTransform();
-    }
+          const labelBox = labelGroup.getBBox();
+          const shapeBox = shape.getBBox();
 
-    /**
-     * Reset view to 100% centered in viewport.
-     */
-    function resetZoom() {
-      const rect = viewport.getBoundingClientRect();
-      state.scale = 1;
-      state.panX = Math.max(24, (rect.width - state.diagramWidth) / 2);
-      state.panY = Math.max(24, (rect.height - state.diagramHeight) / 2);
-      updateTransform();
-    }
+          if (!Number.isFinite(labelBox.width) || !Number.isFinite(shapeBox.width)) return;
 
-    /**
-     * Read rendered SVG dimensions so pan/zoom and fit-to-screen stay accurate.
-     */
-    function measureSvg(svgEl) {
-      if (!svgEl) return;
-      const viewBox = svgEl.viewBox && svgEl.viewBox.baseVal;
-      if (viewBox && viewBox.width > 0 && viewBox.height > 0) {
-        state.diagramWidth = viewBox.width;
-        state.diagramHeight = viewBox.height;
-        svgEl.style.width = `${viewBox.width}px`;
-        svgEl.style.height = `${viewBox.height}px`;
-        return;
-      }
+          const horizontalPad = 40;
+          const verticalPad = 20;
 
-      const bbox = svgEl.getBBox();
-      if (bbox && bbox.width > 0 && bbox.height > 0) {
-        state.diagramWidth = bbox.width + 40;
-        state.diagramHeight = bbox.height + 40;
-        svgEl.style.width = `${state.diagramWidth}px`;
-        svgEl.style.height = `${state.diagramHeight}px`;
-      }
-    }
+          const neededW = Math.max(shapeBox.width, labelBox.width + horizontalPad);
+          const neededH = Math.max(shapeBox.height, labelBox.height + verticalPad);
 
-    /**
-     * Render (or re-render on theme change) the Mermaid diagram.
-     */
-    async function renderDiagram(preserveView = false) {
-      mermaidSourceCode.textContent = MERMAID_SOURCE;
-      applyThemeClass();
+          const deltaW = neededW - shapeBox.width;
+          const deltaH = neededH - shapeBox.height;
 
-      if (!window.mermaid || typeof window.mermaid.render !== 'function') {
-        return;
-      }
+          if (deltaW > 0 || deltaH > 0) {
+            const newX = shapeBox.x - Math.max(0, deltaW / 2);
+            const newY = shapeBox.y - Math.max(0, deltaH / 2);
 
-      try {
-        window.mermaid.initialize(getMermaidConfig(state.isDark));
-        const uniqueId = `mermaid-flow-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
-        const { svg } = await window.mermaid.render(uniqueId, MERMAID_SOURCE);
-
-        stage.innerHTML = svg;
-        const svgEl = stage.querySelector('svg');
-        measureSvg(svgEl);
-
-        loadingCard.classList.add('hidden');
-        errorCard.classList.add('hidden');
-
-        requestAnimationFrame(() => {
-          if (preserveView) {
-            updateTransform();
-          } else {
-            fitToScreen();
+            if (shape.tagName.toLowerCase() === "rect") {
+              shape.setAttribute("x", newX.toFixed(1));
+              shape.setAttribute("y", newY.toFixed(1));
+              shape.setAttribute("width", neededW.toFixed(1));
+              shape.setAttribute("height", neededH.toFixed(1));
+            } else if (shape.tagName.toLowerCase() === "polygon") {
+              const x0 = newX.toFixed(1);
+              const x1 = (newX + neededW).toFixed(1);
+              const y0 = newY.toFixed(1);
+              const y1 = (newY + neededH).toFixed(1);
+              shape.setAttribute("points", `${x0},${y0} ${x1},${y0} ${x1},${y1} ${x0},${y1}`);
+            }
           }
-        });
-      } catch (err) {
-        console.error('Mermaid rendering failed:', err);
-        loadingCard.classList.add('hidden');
-        errorCard.classList.remove('hidden');
-        errorMessage.textContent = err && err.message ? err.message : String(err);
-      }
-    }
-
-    /**
-     * Toggle Light / Dark mode and re-render Mermaid diagram.
-     */
-    async function toggleTheme() {
-      state.isDark = !state.isDark;
-      await renderDiagram(true);
-      showToast(state.isDark ? 'Switched to Dark Mode' : 'Switched to Light Mode');
-    }
-
-    /**
-     * Copy raw Mermaid source code to clipboard.
-     */
-    async function copyMermaidSource() {
-      try {
-        if (navigator.clipboard && window.isSecureContext) {
-          await navigator.clipboard.writeText(MERMAID_SOURCE);
-        } else {
-          const tempArea = document.createElement('textarea');
-          tempArea.value = MERMAID_SOURCE;
-          tempArea.style.position = 'fixed';
-          tempArea.style.left = '-9999px';
-          document.body.appendChild(tempArea);
-          tempArea.select();
-          document.execCommand('copy');
-          document.body.removeChild(tempArea);
+        } catch (err) {
+          console.warn("Skipped node box adjustment:", err);
         }
-        showToast('Mermaid source copied to clipboard');
-      } catch (err) {
-        console.error('Copy failed:', err);
-        showToast('Unable to copy automatically');
-      }
-    }
-
-    /**
-     * Export the rendered SVG diagram as a downloadable file.
-     */
-    function downloadSvg() {
-      const svgEl = stage.querySelector('svg');
-      if (!svgEl) {
-        showToast('Diagram is still rendering');
-        return;
-      }
-
-      try {
-        const clonedSvg = svgEl.cloneNode(true);
-        if (!clonedSvg.getAttribute('xmlns')) {
-          clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-        }
-        const serializer = new XMLSerializer();
-        const svgString = serializer.serializeToString(clonedSvg);
-        const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'sanctuary-livestream-diagram.svg';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast('Downloaded sanctuary-livestream-diagram.svg');
-      } catch (err) {
-        console.error('SVG export failed:', err);
-        showToast('Failed to export SVG');
-      }
-    }
-
-    /**
-     * Toggle visibility of the legend overlay.
-     */
-    function toggleHudVisibility() {
-      state.legendVisible = !state.legendVisible;
-      if (state.legendVisible) {
-        legendPanel.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-3');
-        labelHud.textContent = 'Hide Legend';
-      } else {
-        legendPanel.classList.add('opacity-0', 'pointer-events-none', 'translate-y-3');
-        labelHud.textContent = 'Show Legend';
-      }
-    }
-
-    /**
-     * Toggle the collapsible Mermaid source code drawer.
-     */
-    function toggleSourceDrawer(forceState = null) {
-      state.sourceOpen = forceState !== null ? forceState : !state.sourceOpen;
-      sourceDrawer.classList.toggle('hidden', !state.sourceOpen);
-      requestAnimationFrame(() => {
-        fitToScreen();
       });
     }
 
-    /**
-     * Toggle browser fullscreen mode.
-     */
-    async function toggleFullscreen() {
+    async function renderDiagram(themeName) {
+      errorBanner.classList.add("hidden");
+      errorBanner.textContent = "";
+
+      const isLight = themeName === "light";
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: "loose",
+        fontFamily: "Inter, sans-serif",
+        theme: isLight ? "default" : "dark",
+        flowchart: {
+          curve: "basis",
+          nodeSpacing: 60,
+          rankSpacing: 135,
+          padding: 22,
+          useMaxWidth: false,
+          htmlLabels: true,
+        },
+      });
+
+      diagramEl.removeAttribute("data-processed");
+      diagramEl.innerHTML = "";
+      diagramEl.textContent = MERMAID_CODE;
+
       try {
-        if (!document.fullscreenElement) {
-          await document.documentElement.requestFullscreen();
-        } else {
-          await document.exitFullscreen();
-        }
+        await mermaid.run({ nodes: [diagramEl] });
+        expandNodeBoxesForText();
+        requestAnimationFrame(() => {
+          fitToViewport();
+        });
       } catch (err) {
-        console.warn('Fullscreen unavailable:', err);
-        showToast('Fullscreen is not available in this frame');
+        errorBanner.textContent = `Mermaid render error: ${err && err.message ? err.message : String(err)}`;
+        errorBanner.classList.remove("hidden");
       }
     }
 
-    // Wheel zoom around pointer
+    document.getElementById("zoom-in").addEventListener("click", () => zoomBy(1.18));
+    document.getElementById("zoom-out").addEventListener("click", () => zoomBy(1 / 1.18));
+    document.getElementById("zoom-reset").addEventListener("click", () => fitToViewport());
+
     viewport.addEventListener(
-      'wheel',
+      "wheel",
       (e) => {
         e.preventDefault();
         const rect = viewport.getBoundingClientRect();
-        const focalX = e.clientX - rect.left;
-        const focalY = e.clientY - rect.top;
+        const ox = e.clientX - rect.left;
+        const oy = e.clientY - rect.top;
         const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-        zoomTo(state.scale * factor, focalX, focalY);
+        zoomBy(factor, ox, oy);
       },
       { passive: false }
     );
 
-    // Mouse drag panning
-    viewport.addEventListener('mousedown', (e) => {
+    viewport.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
-      state.isPanning = true;
-      state.startX = e.clientX - state.panX;
-      state.startY = e.clientY - state.panY;
-      viewport.classList.add('is-panning');
+      isPanning = true;
+      startX = e.clientX - panX;
+      startY = e.clientY - panY;
+      viewport.setPointerCapture(e.pointerId);
     });
 
-    window.addEventListener('mousemove', (e) => {
-      if (!state.isPanning) return;
-      state.panX = e.clientX - state.startX;
-      state.panY = e.clientY - state.startY;
-      updateTransform();
+    viewport.addEventListener("pointermove", (e) => {
+      if (!isPanning) return;
+      panX = e.clientX - startX;
+      panY = e.clientY - startY;
+      applyTransform();
     });
 
-    window.addEventListener('mouseup', () => {
-      if (!state.isPanning) return;
-      state.isPanning = false;
-      viewport.classList.remove('is-panning');
+    function stopPan(e) {
+      if (!isPanning) return;
+      isPanning = false;
+      if (e && viewport.hasPointerCapture && viewport.hasPointerCapture(e.pointerId)) {
+        viewport.releasePointerCapture(e.pointerId);
+      }
+    }
+
+    viewport.addEventListener("pointerup", stopPan);
+    viewport.addEventListener("pointercancel", stopPan);
+
+    toggleLegendBtn.addEventListener("click", () => {
+      const hidden = legendBar.classList.toggle("hidden");
+      toggleLegendBtn.setAttribute("aria-expanded", String(!hidden));
+      requestAnimationFrame(() => fitToViewport());
     });
 
-    // Touch drag panning
-    viewport.addEventListener(
-      'touchstart',
-      (e) => {
-        if (e.touches.length === 1) {
-          const touch = e.touches[0];
-          state.isPanning = true;
-          state.startX = touch.clientX - state.panX;
-          state.startY = touch.clientY - state.panY;
-          viewport.classList.add('is-panning');
+    toggleThemeBtn.addEventListener("click", async () => {
+      const html = document.documentElement;
+      const nextTheme = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      html.setAttribute("data-theme", nextTheme);
+      toggleThemeBtn.textContent = nextTheme === "dark" ? "Light Mode" : "Dark Mode";
+      await renderDiagram(nextTheme);
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(MERMAID_CODE);
+          showToast("Mermaid code copied to clipboard!");
+          return;
         }
-      },
-      { passive: true }
-    );
+      } catch (_) {
+        // Fallback below
+      }
 
-    viewport.addEventListener(
-      'touchmove',
-      (e) => {
-        if (!state.isPanning || e.touches.length !== 1) return;
-        const touch = e.touches[0];
-        state.panX = touch.clientX - state.startX;
-        state.panY = touch.clientY - state.startY;
-        updateTransform();
-      },
-      { passive: true }
-    );
-
-    viewport.addEventListener('touchend', () => {
-      state.isPanning = false;
-      viewport.classList.remove('is-panning');
-    });
-
-    // Double-click canvas to fit diagram
-    viewport.addEventListener('dblclick', () => {
-      fitToScreen();
-    });
-
-    // Button listeners
-    document.getElementById('btn-toggle-theme').addEventListener('click', toggleTheme);
-    document.getElementById('btn-zoom-in').addEventListener('click', () => zoomTo(state.scale * 1.2));
-    document.getElementById('btn-zoom-out').addEventListener('click', () => zoomTo(state.scale / 1.2));
-    document.getElementById('btn-zoom-reset').addEventListener('click', resetZoom);
-    document.getElementById('btn-fit-screen').addEventListener('click', fitToScreen);
-    document.getElementById('btn-copy-mermaid').addEventListener('click', copyMermaidSource);
-    document.getElementById('btn-drawer-copy').addEventListener('click', copyMermaidSource);
-    document.getElementById('btn-download-svg').addEventListener('click', downloadSvg);
-    document.getElementById('btn-toggle-hud').addEventListener('click', toggleHudVisibility);
-    document.getElementById('btn-toggle-source').addEventListener('click', () => toggleSourceDrawer());
-    document.getElementById('btn-close-drawer').addEventListener('click', () => toggleSourceDrawer(false));
-    document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
-
-    // Keyboard shortcuts (+, -, 0, f)
-    window.addEventListener('keydown', (e) => {
-      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
-      if (e.key === '=' || e.key === '+') {
-        zoomTo(state.scale * 1.2);
-      } else if (e.key === '-' || e.key === '_') {
-        zoomTo(state.scale / 1.2);
-      } else if (e.key === '0') {
-        resetZoom();
-      } else if (e.key === 'f' || e.key === 'F') {
-        fitToScreen();
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = MERMAID_CODE;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("Mermaid code copied to clipboard!");
+      } catch (err) {
+        console.error("Clipboard copy failed:", err);
+        showToast("Unable to copy Mermaid code.");
       }
     });
 
-    // Fullscreen change listener
-    document.addEventListener('fullscreenchange', () => {
-      const labelFs = document.getElementById('label-fullscreen');
-      if (labelFs) {
-        labelFs.textContent = document.fullscreenElement ? 'Exit Fullscreen' : 'Fullscreen';
+    window.addEventListener("keydown", (e) => {
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
+      if (e.key === "+" || e.key === "=") {
+        zoomBy(1.18);
+      } else if (e.key === "-" || e.key === "_") {
+        zoomBy(1 / 1.18);
+      } else if (e.key === "0") {
+        fitToViewport();
       }
-      requestAnimationFrame(() => fitToScreen());
     });
 
-    // Keep transform updated on resize
-    window.addEventListener('resize', () => {
-      updateTransform();
+    window.addEventListener("resize", () => {
+      fitToViewport();
     });
 
-    // Render initial diagram on DOM ready or late module load
-    window.addEventListener('DOMContentLoaded', () => renderDiagram(false));
-    window.addEventListener('mermaid-ready', () => renderDiagram(false));
+    window.addEventListener("DOMContentLoaded", () => {
+      const initialTheme = document.documentElement.getAttribute("data-theme") || "dark";
+      renderDiagram(initialTheme);
+    });
   </script>
 </body>
 </html>
