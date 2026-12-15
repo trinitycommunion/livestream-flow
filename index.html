@@ -59,6 +59,32 @@
     document.getElementById('out').onclick = () => pz.zoomOut();
     document.getElementById('reset').onclick = fit;
     addEventListener('resize', fit);
+
+    // Touch: one finger pans, two fingers pinch to zoom
+    let last = null;
+    const read = (touches) => {
+      const r = el.getBoundingClientRect();
+      const a = touches[0], b = touches[1] || a;
+      return {
+        x: (a.clientX + b.clientX) / 2 - r.left,
+        y: (a.clientY + b.clientY) / 2 - r.top,
+        d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+        n: Math.min(touches.length, 2)
+      };
+    };
+    const onTouch = (e) => {
+      e.preventDefault();
+      e.stopPropagation(); // keep svg-pan-zoom's own touch handling out of the way
+      const now = e.touches.length ? read(e.touches) : null;
+      if (e.type === 'touchmove' && last && now && now.n === last.n) {
+        pz.panBy({ x: now.x - last.x, y: now.y - last.y });
+        if (now.n === 2 && last.d) pz.zoomAtPointBy(now.d / last.d, { x: now.x, y: now.y });
+      }
+      last = now;
+    };
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
+      box.addEventListener(type, onTouch, { capture: true, passive: false });
+    }
   } catch (err) {
     box.textContent = 'The diagram could not load: ' + err.message;
   }
